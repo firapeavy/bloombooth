@@ -1,0 +1,1035 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Camera, Settings, Printer, Download, Share2, Mail, RefreshCw, 
+  Trash2, Plus, Check, Image as ImageIcon, Volume2, VolumeX, 
+  RotateCcw, Sliders, Layout, Sparkles, Heart, Clock, Wifi, 
+  WifiOff, ArrowRight, Eye, Monitor, Scissors, HardDrive, Smartphone,
+  BarChart2, Shield, Folder, FileText, ChevronRight, Edit3, Type, HelpCircle,
+  SwitchCamera, Sparkle
+} from 'lucide-react';
+
+// ==========================================
+// PRESET ACARA & FRAME KOSTUMISASI
+// ==========================================
+const EVENT_PRESETS = [
+  {
+    id: 'kpop-event',
+    name: 'K-Pop Fan Meeting (Seventeen)',
+    title: 'SEVENTEEN CARAT FAN MEETING',
+    welcomeText: '🌸 Selamat Datang di Area Rose Quartz & Serenity 🌸',
+    primaryColor: '#F7CAC9', 
+    accentColor: '#92A8D1', 
+    fontStyle: 'sans',
+    backgroundStyle: 'gradient-kpop',
+    logoText: 'CARAT 17'
+  },
+  {
+    id: 'wedding-classic',
+    name: 'Elegant Wedding Theme',
+    title: 'THE WEDDING OF LEO & RARA',
+    welcomeText: 'Abadikan momen kebahagiaan bersama kami',
+    primaryColor: '#F5EBE6', 
+    accentColor: '#8C7A6B',
+    fontStyle: 'serif',
+    backgroundStyle: 'pastel-rose',
+    logoText: 'L & R'
+  },
+  {
+    id: 'grad-party',
+    name: 'Retro Graduation Celebration',
+    title: 'CLASS OF 2026 GRADUATION',
+    welcomeText: 'Masa depan cerah menanti di depan mata!',
+    primaryColor: '#E2E8F0',
+    accentColor: '#1E293B',
+    fontStyle: 'mono',
+    backgroundStyle: 'minimal-grid',
+    logoText: 'GRAD 26'
+  }
+];
+
+const FILTER_PRESETS = [
+  { id: 'normal', name: 'Original', filterClass: '' },
+  { id: 'korean-soft', name: 'Korean Soft 🌸', filterClass: 'brightness-110 contrast-95 saturate-105 sepia-[0.05] hue-rotate-[355deg]' },
+  { id: 'vintage-film', name: 'Film Camera 🎞️', filterClass: 'contrast-115 brightness-95 saturate-90 sepia-[0.15]' },
+  { id: 'retro-warm', name: 'Retro Warm ☕', filterClass: 'sepia-[0.25] saturate-110 brightness-[1.02] contrast-95' },
+  { id: 'cool-tone', name: 'Cool Nordic 🧊', filterClass: 'saturate-105 contrast-105 brightness-95 hue-rotate-[15deg]' },
+  { id: 'bnw', name: 'Classic B&W 🖤', filterClass: 'grayscale contrast-125 brightness-95' }
+];
+
+const STICKERS = [
+  { id: 'heart', emoji: '❤️' }, { id: 'sparkles', emoji: '✨' }, { id: 'star', emoji: '⭐' },
+  { id: 'flower', emoji: '🌸' }, { id: 'clover', emoji: '🍀' }, { id: 'ribbon', emoji: '🎀' },
+  { id: 'smile', emoji: '😊' }, { id: 'cool', emoji: '😎' }, { id: 'cat', emoji: '🐱' }
+];
+
+const FRAME_LAYOUTS = [
+  { id: 'strip-2', name: 'Classic Strip (2-Strip)', ratio: 'w-24 h-[410px]', slots: 4, label: 'Standard 2"x6"' },
+  { id: 'grid-4', name: 'Modern 4-Grid', ratio: 'w-64 h-64', slots: 4, label: 'Square 4"x4"' },
+  { id: 'polaroid', name: 'Instax Polaroid', ratio: 'w-56 h-72', slots: 1, label: 'Instax Style' },
+  { id: 'postcard', name: 'Postcard Landscape', ratio: 'w-72 h-48', slots: 1, label: 'Landscape 4"x6"' }
+];
+
+const FRAME_COLORS = [
+  { id: 'white', bg: 'bg-white text-black', border: 'border-white', label: 'Minimalist White' },
+  { id: 'dark', bg: 'bg-zinc-900 text-white', border: 'border-zinc-900', label: 'Sleek Obsidian' },
+  { id: 'pink', bg: 'bg-pink-100 text-pink-900', border: 'border-pink-100', label: 'Pastel Peach' },
+  { id: 'blue', bg: 'bg-blue-100 text-blue-900', border: 'border-blue-100', label: 'Aero Blue' }
+];
+
+export default function App() {
+  // Navigation & UI States
+  const [currentScreen, setCurrentScreen] = useState('screensaver'); 
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
+  const [adminError, setAdminError] = useState('');
+  const [selectedEvent, setSelectedEvent] = useState(EVENT_PRESETS[0]); 
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+
+  // REAL HARDWARE CAMERA STATES (Akses Kamera iOS/Android/Web)
+  const [devices, setDevices] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [facingMode, setFacingMode] = useState('user'); // 'user' (depan) atau 'environment' (belakang)
+  const [cameraError, setCameraError] = useState('');
+  const [mirrorMode, setMirrorMode] = useState(true);
+
+  // Session & Photo Capture States
+  const [sessionPhotos, setSessionPhotos] = useState([]); 
+  const [countdown, setCountdown] = useState(0);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const [showFlash, setShowFlash] = useState(false);
+  const [photoSessionTime, setPhotoSessionTime] = useState(1200); 
+  const [editSessionTime, setEditSessionTime] = useState(600); 
+  const [sessionActive, setSessionActive] = useState(false);
+
+  // Editor States
+  const [editorSelectedFrame, setEditorSelectedFrame] = useState(FRAME_LAYOUTS[0]);
+  const [editorFrameColor, setEditorFrameColor] = useState(FRAME_COLORS[0]);
+  const [appliedFilter, setAppliedFilter] = useState('normal');
+  const [editorStickers, setEditorStickers] = useState([]);
+  const [editorTexts, setEditorTexts] = useState([]);
+  const [canvasDoodles, setCanvasDoodles] = useState([]);
+  const [activeTab, setActiveTab] = useState('layout'); 
+  const [isDoodling, setIsDoodling] = useState(false);
+  const [doodleColor, setDoodleColor] = useState('#EF4444');
+  const [textInput, setTextInput] = useState('');
+  const [textInputColor, setTextInputColor] = useState('#000000');
+
+  // Outputs & Integrations
+  const [inputEmail, setInputEmail] = useState('');
+  const [emailSentStatus, setEmailSentStatus] = useState(null);
+  const [generatedQRUrl, setGeneratedQRUrl] = useState('');
+  const [isPrinting, setIsPrinting] = useState(false);
+  const [printerCopies, setPrinterCopies] = useState(1);
+
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+
+  // ==========================================
+  // REAL CAMERA LIFECYCLE (WebRTC)
+  // ==========================================
+
+  // Deteksi Kamera Perangkat Saat Screen Aktif
+  useEffect(() => {
+    if (currentScreen === 'shooting') {
+      startCamera();
+    } else {
+      stopCamera();
+    }
+    return () => stopCamera();
+  }, [currentScreen, facingMode, selectedDeviceId]);
+
+  // Cari list kamera bawaan HP / Tablet
+  useEffect(() => {
+    navigator.mediaDevices?.enumerateDevices()
+      .then(deviceList => {
+        const videoDevices = deviceList.filter(d => d.kind === 'videoinput');
+        setDevices(videoDevices);
+        if (videoDevices.length > 0 && !selectedDeviceId) {
+          setSelectedDeviceId(videoDevices[0].deviceId);
+        }
+      })
+      .catch(err => console.error("Error enumerate devices:", err));
+  }, []);
+
+  const startCamera = async () => {
+    stopCamera();
+    setCameraError('');
+    
+    const constraints = {
+      video: selectedDeviceId 
+        ? { deviceId: { exact: selectedDeviceId } }
+        : { facingMode: facingMode },
+      audio: false
+    };
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (err) {
+      console.error("Gagal mengakses kamera bawaan:", err);
+      setCameraError("Kamera tidak diizinkan atau sedang dipakai oleh aplikasi lain.");
+    }
+  };
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+  };
+
+  // Switch Kamera Depan <-> Belakang (Sangat penting untuk HP/Tablet)
+  const handleToggleCameraFacing = () => {
+    stopCamera();
+    setFacingMode(prev => prev === 'user' ? 'environment' : 'user');
+    // Jika ganti kamera belakang, mirror dimatikan agar tulisan tidak terbalik
+    setMirrorMode(prev => !prev);
+  };
+
+  // Sound Synth Generator
+  const playSound = (type) => {
+    if (!soundEnabled) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === 'beep') {
+        osc.frequency.setValueAtTime(800, ctx.currentTime);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      } else if (type === 'camera') {
+        osc.frequency.setValueAtTime(1000, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(150, ctx.currentTime + 0.2);
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      } else if (type === 'success') {
+        osc.frequency.setValueAtTime(523, ctx.currentTime); 
+        osc.frequency.setValueAtTime(659, ctx.currentTime + 0.1); 
+        osc.frequency.setValueAtTime(784, ctx.currentTime + 0.2); 
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      }
+    } catch (e) {
+      console.log(e);
+    }
+  };
+
+  // Countdown timer untuk membatasi sesi edit & foto
+  useEffect(() => {
+    let interval = null;
+    if (sessionActive && currentScreen === 'shooting' && photoSessionTime > 0) {
+      interval = setInterval(() => {
+        setPhotoSessionTime(prev => {
+          if (prev <= 1) {
+            playSound('beep');
+            setCurrentScreen('editor');
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } else if (sessionActive && currentScreen === 'editor' && editSessionTime > 0) {
+      interval = setInterval(() => {
+        setEditSessionTime(prev => {
+          if (prev <= 1) {
+            playSound('beep');
+            setCurrentScreen('output');
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [sessionActive, currentScreen, photoSessionTime, editSessionTime]);
+
+  // ==========================================
+  // REAL SNAPSHOT CAPTURE PROCESS
+  // ==========================================
+  const triggerCapture = () => {
+    if (isCapturing) return;
+    setIsCapturing(true);
+    setCountdown(3);
+
+    const countInterval = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(countInterval);
+          
+          // Mengambil gambar nyata dari element <video> ke <canvas>
+          if (videoRef.current) {
+            const video = videoRef.current;
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+            const ctx = canvas.getContext('2d');
+            
+            // Handle mirror mode
+            if (mirrorMode) {
+              ctx.translate(canvas.width, 0);
+              ctx.scale(-1, 1);
+            }
+            
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const capturedDataUrl = canvas.toDataURL('image/jpeg');
+
+            // Flash effect & Sound
+            setShowFlash(true);
+            playSound('camera');
+            setTimeout(() => setShowFlash(false), 200);
+
+            setSessionPhotos(prev => [...prev, capturedDataUrl]);
+          }
+          
+          setIsCapturing(false);
+          return 0;
+        }
+        playSound('beep');
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  // State Resetter
+  const handleStartSession = () => {
+    playSound('success');
+    setPhotoSessionTime(1200); 
+    setEditSessionTime(600); 
+    setSessionPhotos([]);
+    setEditorStickers([]);
+    setEditorTexts([]);
+    setCanvasDoodles([]);
+    setSessionActive(true);
+    setCurrentScreen('shooting');
+  };
+
+  const handleCompleteSession = () => {
+    setGeneratedQRUrl(`https://bloombooth.co/memories/view?id=session-${Date.now()}`);
+    setCurrentScreen('output');
+  };
+
+  // Sticker placing
+  const addSticker = (emoji) => {
+    setEditorStickers(prev => [
+      ...prev,
+      { id: Date.now(), emoji, x: 35 + Math.random() * 30, y: 35 + Math.random() * 30 }
+    ]);
+  };
+
+  // Custom text placing
+  const addText = () => {
+    if (!textInput.trim()) return;
+    setEditorTexts(prev => [
+      ...prev,
+      { id: Date.now(), text: textInput, color: textInputColor, x: 40, y: 45 }
+    ]);
+    setTextInput('');
+  };
+
+  const handleSendEmail = (e) => {
+    e.preventDefault();
+    setEmailSentStatus('sending');
+    setTimeout(() => {
+      setEmailSentStatus('success');
+      setInputEmail('');
+      playSound('success');
+    }, 1200);
+  };
+
+  const handlePrint = () => {
+    setIsPrinting(true);
+    setTimeout(() => {
+      setIsPrinting(false);
+      alert(`Berhasil mengirimkan perintah cetak ${printerCopies} copy ke printer foto.`);
+    }, 2000);
+  };
+
+  const formatTimer = (secs) => {
+    const m = Math.floor(secs / 60).toString().padStart(2, '0');
+    const s = (secs % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  return (
+    <div className={`min-h-screen font-sans transition-all duration-300 select-none ${isDarkMode ? 'bg-zinc-950 text-white' : 'bg-slate-50 text-slate-800'}`}>
+      
+      {/* HEADER UTAMA */}
+      <header className="sticky top-0 z-40 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-slate-100 dark:border-zinc-800 px-6 py-3 flex justify-between items-center">
+        <div className="flex items-center gap-3">
+          <div className="bg-gradient-to-tr from-pink-400 to-rose-400 text-white p-2 rounded-xl shadow-lg">
+            <Camera className="w-5 h-5 animate-pulse" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold tracking-tight bg-gradient-to-r from-pink-500 to-rose-500 bg-clip-text text-transparent">
+              BloomBooth <span className="font-light text-slate-400 dark:text-zinc-500 text-sm">Studio Mobile</span>
+            </h1>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setSoundEnabled(!soundEnabled)}
+            className="p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800"
+          >
+            {soundEnabled ? <Volume2 className="w-4 h-4 text-pink-500" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
+          </button>
+
+          <button 
+            onClick={() => setIsDarkMode(!isDarkMode)}
+            className="p-2.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800"
+          >
+            <Sliders className="w-4 h-4 text-slate-500" />
+          </button>
+
+          <button 
+            onClick={() => setIsAdminOpen(true)}
+            className="bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Admin</span>
+          </button>
+        </div>
+      </header>
+
+      {/* CORE SCREENS */}
+      <main className="container mx-auto p-4 md:p-6 max-w-7xl">
+        
+        {/* FLASH SCREEN EFFECT */}
+        {showFlash && (
+          <div className="fixed inset-0 bg-white z-50 opacity-95 transition-all pointer-events-none" />
+        )}
+
+        {/* ------------------------------------------
+            1. SCREENSAVER DIALOGUE
+           ------------------------------------------ */}
+        {currentScreen === 'screensaver' && (
+          <div 
+            onClick={() => { playSound('success'); setCurrentScreen('homepage'); }}
+            className="min-h-[75vh] flex flex-col justify-center items-center text-center cursor-pointer relative overflow-hidden rounded-3xl p-6"
+            style={{
+              background: isDarkMode 
+                ? 'linear-gradient(135deg, #18181b 0%, #09090b 100%)' 
+                : 'linear-gradient(135deg, #fdf2f8 0%, #e0e7ff 100%)'
+            }}
+          >
+            <div className="relative z-10 space-y-6">
+              <span className="px-4 py-1.5 rounded-full text-xs font-semibold bg-white/80 dark:bg-zinc-800/80 text-pink-600 dark:text-pink-400 shadow-sm">
+                🤳 Tap Screen to Launch Camera
+              </span>
+              <h1 className="text-4xl md:text-6xl font-black tracking-tight text-zinc-950 dark:text-white leading-tight">
+                {selectedEvent.title}
+              </h1>
+              <p className="text-base md:text-lg text-slate-600 dark:text-zinc-300 font-light max-w-xl mx-auto">
+                {selectedEvent.welcomeText}
+              </p>
+
+              <div className="pt-6">
+                <div className="inline-flex items-center gap-3 bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 px-8 py-3.5 rounded-full text-base font-bold shadow-2xl">
+                  Mulai Ambil Foto
+                  <ArrowRight className="w-4 h-4" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ------------------------------------------
+            2. HOMEPAGE PORTAL
+           ------------------------------------------ */}
+        {currentScreen === 'homepage' && (
+          <div className="max-w-2xl mx-auto space-y-6 py-8">
+            <div className="text-center space-y-4">
+              <span className="inline-flex items-center gap-1.5 bg-pink-50 dark:bg-pink-950/30 text-pink-500 px-3 py-1 rounded-full text-xs font-semibold">
+                <Sparkle className="w-3.5 h-3.5" /> Korean Selfie Box
+              </span>
+              <h2 className="text-3xl md:text-5xl font-black">Ready to Shine? ✨</h2>
+              <p className="text-slate-500 text-sm max-w-md mx-auto">
+                Sentuh layar untuk memulai sesi, pilih filter cerah, tempel stiker kesukaanmu, lalu cetak kenangan indahmu.
+              </p>
+            </div>
+
+            <div className="bg-white dark:bg-zinc-900 p-6 rounded-3xl shadow-md border border-slate-100 dark:border-zinc-800 space-y-4">
+              <h3 className="font-bold text-sm text-slate-400 uppercase tracking-widest text-center">Petunjuk Cepat Penggunaan</h3>
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="p-3 bg-slate-50 dark:bg-zinc-800/50 rounded-2xl">
+                  <span className="text-xl">📸</span>
+                  <h4 className="font-bold text-xs mt-1">Sesi Foto</h4>
+                  <p className="text-[10px] text-slate-400 mt-0.5">3s Countdown otomatis</p>
+                </div>
+                <div className="p-3 bg-slate-50 dark:bg-zinc-800/50 rounded-2xl">
+                  <span className="text-xl">🎨</span>
+                  <h4 className="font-bold text-xs mt-1">Kostumisasi</h4>
+                  <p className="text-[10px] text-slate-400 mt-0.5">Filter & Stiker Korea</p>
+                </div>
+                <div className="p-3 bg-slate-50 dark:bg-zinc-800/50 rounded-2xl">
+                  <span className="text-xl">📥</span>
+                  <h4 className="font-bold text-xs mt-1">Download</h4>
+                  <p className="text-[10px] text-slate-400 mt-0.5">Scan QR atau kirim Email</p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={handleStartSession}
+              className="w-full bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-black py-4 rounded-2xl text-lg shadow-lg"
+            >
+              Start Session (Mulai Sesi)
+            </button>
+          </div>
+        )}
+
+        {/* ------------------------------------------
+            3. REAL HARDWARE SHOOTING SCREEN
+           ------------------------------------------ */}
+        {currentScreen === 'shooting' && (
+          <div className="space-y-4">
+            <div className="flex justify-between items-center bg-white dark:bg-zinc-900 p-3.5 rounded-2xl shadow-xs border border-slate-100 dark:border-zinc-800">
+              <div className="bg-red-500/10 text-red-500 px-3 py-1 rounded-xl flex items-center gap-1.5 font-mono text-xs font-bold animate-pulse">
+                <Clock className="w-3.5 h-3.5" />
+                Sisa Waktu: {formatTimer(photoSessionTime)}
+              </div>
+
+              {/* Kamera Swapper */}
+              <button 
+                onClick={handleToggleCameraFacing}
+                className="bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 p-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all"
+                title="Ganti Kamera Depan / Belakang"
+              >
+                <SwitchCamera className="w-4 h-4 text-pink-500" />
+                <span>Ganti Kamera ({facingMode === 'user' ? 'Depan' : 'Belakang'})</span>
+              </button>
+            </div>
+
+            <div className="grid lg:grid-cols-12 gap-6 items-start">
+              
+              {/* VIDEO VIEWER */}
+              <div className="lg:col-span-8 space-y-4">
+                <div className="relative aspect-[4/3] bg-black rounded-3xl overflow-hidden border-2 border-slate-900 dark:border-zinc-800 flex items-center justify-center shadow-xl">
+                  
+                  {/* Camera Error Alert */}
+                  {cameraError && (
+                    <div className="absolute inset-0 bg-zinc-900 p-6 flex flex-col justify-center items-center text-center text-white z-30">
+                      <WifiOff className="w-12 h-12 text-red-500 animate-bounce mb-3" />
+                      <h4 className="font-bold text-base">Izin Kamera Diperlukan</h4>
+                      <p className="text-xs text-zinc-400 mt-2 max-w-xs">{cameraError}</p>
+                    </div>
+                  )}
+
+                  {/* HTML5 Video Track */}
+                  <video 
+                    ref={videoRef} 
+                    autoPlay 
+                    playsInline 
+                    muted 
+                    className={`w-full h-full object-cover ${mirrorMode ? 'scale-x-[-1]' : ''}`}
+                  />
+
+                  {/* Countdown overlay */}
+                  {countdown > 0 && (
+                    <div className="absolute inset-0 bg-black/55 backdrop-blur-xs flex flex-col justify-center items-center z-20 text-white animate-fadeIn">
+                      <div className="text-8xl md:text-9xl font-black text-pink-400 drop-shadow-lg">
+                        {countdown}
+                      </div>
+                      <p className="text-lg tracking-widest uppercase mt-4 text-white font-semibold">
+                        SMILE & POSE! 🌸
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="absolute bottom-4 left-4 bg-black/60 px-2.5 py-1.5 rounded-lg text-white font-mono text-[10px]">
+                    LIVE HARDWARE STREAM ACTIVE
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <button
+                    onClick={triggerCapture}
+                    disabled={isCapturing || !!cameraError}
+                    className="flex-1 bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 disabled:from-zinc-600 disabled:to-zinc-700 text-white font-black py-4 rounded-2xl text-base shadow-md transition-all flex items-center justify-center gap-2"
+                  >
+                    <Camera className="w-5 h-5" />
+                    AMBIL SNAPSHOT ({countdown > 0 ? countdown : 'SEKARANG'})
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      if (sessionPhotos.length > 0) {
+                        setCurrentScreen('editor');
+                      } else {
+                        alert("Ambil minimal satu foto terlebih dahulu!");
+                      }
+                    }}
+                    className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-6 rounded-2xl text-xs"
+                  >
+                    Lanjut Edit ({sessionPhotos.length})
+                  </button>
+                </div>
+              </div>
+
+              {/* LIST SNAPSHOT TERKUMPUL */}
+              <div className="lg:col-span-4 bg-white dark:bg-zinc-900 p-5 rounded-3xl border border-slate-100 dark:border-zinc-800 space-y-4 shadow-xs">
+                <div>
+                  <h3 className="text-base font-bold">Hasil Tangkapan Kamera ({sessionPhotos.length})</h3>
+                  <p className="text-[11px] text-slate-400">Klik ikon sampah untuk menghapus foto yang kurang bagus.</p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
+                  {sessionPhotos.length === 0 ? (
+                    <div className="col-span-2 border-2 border-dashed border-slate-200 dark:border-zinc-800 rounded-2xl p-6 text-center text-slate-400">
+                      <ImageIcon className="w-6 h-6 mx-auto opacity-50 mb-1" />
+                      <p className="text-[10px]">Belum ada foto yang dijepret.</p>
+                    </div>
+                  ) : (
+                    sessionPhotos.map((photo, idx) => (
+                      <div key={idx} className="group relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-800">
+                        <img src={photo} alt={`Shoot ${idx}`} className="w-full h-full object-cover" />
+                        <span className="absolute top-1 left-1 bg-black/60 text-white px-1 py-0.5 rounded text-[8px] font-bold">
+                          #{idx + 1}
+                        </span>
+                        <button
+                          onClick={() => setSessionPhotos(prev => prev.filter((_, i) => i !== idx))}
+                          className="absolute bottom-1 right-1 bg-red-600 text-white p-1 rounded-md opacity-90 hover:bg-red-700"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+            </div>
+          </div>
+        )}
+
+        {/* ------------------------------------------
+            4. FRAME EDITOR AREA
+           ------------------------------------------ */}
+        {currentScreen === 'editor' && (
+          <div className="space-y-4">
+            <div className="flex justify-between items-center bg-white dark:bg-zinc-900 p-3.5 rounded-2xl shadow-xs border border-slate-100 dark:border-zinc-800">
+              <div className="bg-amber-500/10 text-amber-500 px-3 py-1 rounded-xl flex items-center gap-1.5 font-mono text-xs font-bold">
+                <Clock className="w-3.5 h-3.5" />
+                Sisa Edit: {formatTimer(editSessionTime)}
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setCurrentScreen('shooting')}
+                  className="bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 py-2 px-4 rounded-xl text-xs font-semibold"
+                >
+                  Kembali Foto
+                </button>
+                <button
+                  onClick={handleCompleteSession}
+                  className="bg-pink-500 hover:bg-pink-600 text-white font-bold py-2 px-5 rounded-xl text-xs shadow-xs"
+                >
+                  Selesai & Bagikan
+                </button>
+              </div>
+            </div>
+
+            <div className="grid lg:grid-cols-12 gap-6">
+              
+              {/* EDITOR PREVIEW BINGKAI */}
+              <div className="lg:col-span-6 flex justify-center items-center p-4 bg-slate-100 dark:bg-zinc-950 rounded-3xl min-h-[450px]">
+                <div className={`shadow-xl rounded-2xl p-3 relative overflow-hidden ${editorSelectedFrame.ratio} ${editorFrameColor.bg} border-2 ${editorFrameColor.border}`}>
+                  
+                  {/* Event Title Header */}
+                  <div className="text-center pb-2 border-b border-dashed border-current opacity-70 mb-2">
+                    <h5 className="text-[8px] uppercase tracking-wider font-black">{selectedEvent.title}</h5>
+                  </div>
+
+                  {/* Grid Layout Canvas */}
+                  <div className="grid gap-1.5 h-[80%] relative">
+                    {/* Doodle Overlay */}
+                    <div 
+                      className="absolute inset-0 z-10 cursor-crosshair"
+                      onMouseDown={() => setIsDoodling(true)}
+                      onMouseUp={() => setIsDoodling(false)}
+                      onMouseMove={(e) => {
+                        if (!isDoodling) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const x = ((e.clientX - rect.left) / rect.width) * 100;
+                        const y = ((e.clientY - rect.top) / rect.height) * 100;
+                        setCanvasDoodles(prev => [...prev, { x, y, color: doodleColor }]);
+                      }}
+                    >
+                      {canvasDoodles.map((pt, i) => (
+                        <div 
+                          key={i} 
+                          className="absolute w-2.5 h-2.5 rounded-full transform -translate-x-1/2 -translate-y-1/2"
+                          style={{ left: `${pt.x}%`, top: `${pt.y}%`, backgroundColor: pt.color }}
+                        />
+                      ))}
+                    </div>
+
+                    {/* Rendering image frame slots */}
+                    {Array.from({ length: editorSelectedFrame.slots }).map((_, slotIdx) => {
+                      const photoSrc = sessionPhotos[slotIdx % sessionPhotos.length];
+                      return (
+                        <div key={slotIdx} className="bg-slate-200 dark:bg-zinc-800 rounded-lg overflow-hidden relative">
+                          {photoSrc ? (
+                            <img 
+                              src={photoSrc} 
+                              alt={`Frame slot ${slotIdx}`} 
+                              className={`w-full h-full object-cover ${FILTER_PRESETS.find(f => f.id === appliedFilter)?.filterClass || ''}`}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-[10px] text-slate-400">Empty 📷</div>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    {/* Sticker Renderer */}
+                    {editorStickers.map(st => (
+                      <div 
+                        key={st.id} 
+                        className="absolute text-2xl cursor-pointer z-20"
+                        style={{ left: `${st.x}%`, top: `${st.y}%` }}
+                        onClick={() => setEditorStickers(prev => prev.filter(item => item.id !== st.id))}
+                      >
+                        {st.emoji}
+                      </div>
+                    ))}
+
+                    {/* Text Renderer */}
+                    {editorTexts.map(tx => (
+                      <div 
+                        key={tx.id} 
+                        className="absolute cursor-pointer z-20 px-2 py-0.5 rounded bg-white/90 text-[10px] font-bold shadow-xs text-black"
+                        style={{ left: `${tx.x}%`, top: `${tx.y}%`, color: tx.color }}
+                        onClick={() => setEditorTexts(prev => prev.filter(item => item.id !== tx.id))}
+                      >
+                        {tx.text}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="absolute bottom-2 left-0 right-0 text-center text-[7px] font-mono opacity-50">
+                    📸 BloomBooth Studio 2026 📸
+                  </div>
+                </div>
+              </div>
+
+              {/* EDITOR NAVIGATION TOOLBARS */}
+              <div className="lg:col-span-6 bg-white dark:bg-zinc-900 p-5 rounded-3xl border border-slate-100 dark:border-zinc-800 space-y-4 shadow-xs">
+                <div className="flex border-b border-slate-100 dark:border-zinc-800">
+                  {['layout', 'filters', 'stickers', 'text', 'doodle'].map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setActiveTab(tab)}
+                      className={`flex-1 text-center pb-2.5 text-xs font-semibold capitalize border-b-2 ${
+                        activeTab === tab 
+                          ? 'border-pink-500 text-pink-500' 
+                          : 'border-transparent text-slate-400'
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+
+                {activeTab === 'layout' && (
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <span className="text-xs text-slate-400 font-bold block">PILIH BINGKAI STRIP:</span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {FRAME_LAYOUTS.map((lay) => (
+                          <button
+                            key={lay.id}
+                            onClick={() => setEditorSelectedFrame(lay)}
+                            className={`p-2.5 text-left rounded-xl border text-xs ${
+                              editorSelectedFrame.id === lay.id ? 'border-pink-500 bg-pink-50/10' : 'border-slate-100 dark:border-zinc-800'
+                            }`}
+                          >
+                            <span className="font-bold block">{lay.name}</span>
+                            <span className="text-[10px] text-slate-400">{lay.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-xs text-slate-400 font-bold block">WARNA FRAME:</span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {FRAME_COLORS.map((col) => (
+                          <button
+                            key={col.id}
+                            onClick={() => setEditorFrameColor(col)}
+                            className={`p-2.5 text-xs rounded-xl border flex items-center justify-between ${
+                              editorFrameColor.id === col.id ? 'border-pink-500' : 'border-slate-100'
+                            }`}
+                          >
+                            <span>{col.label}</span>
+                            <span className={`w-3 h-3 rounded-full ${col.bg}`} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'filters' && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {FILTER_PRESETS.map((filt) => (
+                      <button
+                        key={filt.id}
+                        onClick={() => setAppliedFilter(filt.id)}
+                        className={`p-3 text-left rounded-xl border text-xs ${
+                          appliedFilter === filt.id ? 'border-pink-500 bg-pink-50/10 font-bold text-pink-500' : 'border-slate-100'
+                        }`}
+                      >
+                        {filt.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {activeTab === 'stickers' && (
+                  <div className="grid grid-cols-5 gap-2">
+                    {STICKERS.map((st) => (
+                      <button
+                        key={st.id}
+                        onClick={() => addSticker(st.emoji)}
+                        className="p-2 text-2xl rounded-xl bg-slate-50 dark:bg-zinc-800 hover:scale-105"
+                      >
+                        {st.emoji}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {activeTab === 'text' && (
+                  <div className="space-y-3">
+                    <input 
+                      type="text"
+                      value={textInput}
+                      onChange={(e) => setTextInput(e.target.value)}
+                      placeholder="Ketik teks kustom..."
+                      className="w-full bg-slate-50 dark:bg-zinc-800 p-2.5 rounded-xl border-none text-xs"
+                    />
+                    <div className="flex gap-1">
+                      {['#000000', '#EF4444', '#3B82F6', '#10B981', '#EC4899'].map((col) => (
+                        <button 
+                          key={col} 
+                          onClick={() => setTextInputColor(col)}
+                          className={`w-5 h-5 rounded-full border ${textInputColor === col ? 'border-zinc-950 scale-110' : 'border-transparent'}`}
+                          style={{ backgroundColor: col }}
+                        />
+                      ))}
+                    </div>
+                    <button 
+                      onClick={addText}
+                      className="w-full bg-pink-500 text-white font-bold py-2 rounded-xl text-xs"
+                    >
+                      Tambahkan Tulisan ke Frame
+                    </button>
+                  </div>
+                )}
+
+                {activeTab === 'doodle' && (
+                  <div className="space-y-3 text-center">
+                    <p className="text-xs text-slate-400">Pilih warna doodle lalu usapkan jarimu di area gambar di sebelah kiri.</p>
+                    <div className="flex gap-2 justify-center">
+                      {['#EF4444', '#3B82F6', '#10B981', '#EC4899', '#000000'].map((col) => (
+                        <button 
+                          key={col} 
+                          onClick={() => setDoodleColor(col)}
+                          className={`w-6 h-6 rounded-full border ${doodleColor === col ? 'border-zinc-950' : 'border-transparent'}`}
+                          style={{ backgroundColor: col }}
+                        />
+                      ))}
+                    </div>
+                    <button 
+                      onClick={() => setCanvasDoodles([])}
+                      className="text-xs text-red-500 font-bold"
+                    >
+                      Bersihkan Gambar Doodle
+                    </button>
+                  </div>
+                )}
+
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ------------------------------------------
+            5. SUCCESS OUTPUT / QR CODE GENERATOR
+           ------------------------------------------ */}
+        {currentScreen === 'output' && (
+          <div className="max-w-3xl mx-auto space-y-6 text-center animate-fadeIn">
+            <span className="text-4xl">🌸</span>
+            <h2 className="text-2xl md:text-4xl font-black">Memory Anda Berhasil Disimpan!</h2>
+            <p className="text-slate-400 text-xs">Silakan scan QR Code di bawah untuk langsung mengunduh hasil foto ke galeri gadget Anda.</p>
+
+            <div className="grid md:grid-cols-2 gap-6 items-start text-left">
+              
+              {/* QR SCAN CODE */}
+              <div className="bg-white dark:bg-zinc-900 p-5 rounded-3xl border border-slate-100 dark:border-zinc-800 text-center space-y-4">
+                <span className="text-xs text-slate-400 uppercase tracking-widest block font-bold">QR Cloud Downloader</span>
+                <div className="bg-white p-3 rounded-2xl inline-block border-2 border-dashed">
+                  <img 
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(generatedQRUrl)}`} 
+                    alt="Scan QR" 
+                    className="w-36 h-36 mx-auto"
+                  />
+                </div>
+                <p className="text-[10px] text-slate-400 font-mono break-all">{generatedQRUrl}</p>
+              </div>
+
+              {/* ACTION EMAIL & PRINTERS */}
+              <div className="space-y-4">
+                
+                {/* Email Delivery */}
+                <div className="bg-white dark:bg-zinc-900 p-5 rounded-3xl border border-slate-100 dark:border-zinc-800 space-y-3">
+                  <h4 className="font-bold text-xs uppercase text-slate-400">Kirim Ke Alamat Email</h4>
+                  <form onSubmit={handleSendEmail} className="flex gap-2">
+                    <input 
+                      type="email" 
+                      required
+                      value={inputEmail}
+                      onChange={(e) => setInputEmail(e.target.value)}
+                      placeholder="alamat@email.com" 
+                      className="flex-1 bg-slate-50 dark:bg-zinc-800 border-none rounded-xl p-2.5 text-xs"
+                    />
+                    <button 
+                      type="submit" 
+                      className="bg-blue-500 text-white font-bold py-2 px-4 rounded-xl text-xs"
+                    >
+                      Kirim
+                    </button>
+                  </form>
+                  {emailSentStatus === 'success' && (
+                    <span className="text-[10px] text-emerald-500 block font-bold">✨ Email Terkirim Menggunakan Template Aesthetic!</span>
+                  )}
+                </div>
+
+                {/* Print Physical Photo */}
+                <div className="bg-white dark:bg-zinc-900 p-5 rounded-3xl border border-slate-100 dark:border-zinc-800 space-y-3">
+                  <h4 className="font-bold text-xs uppercase text-slate-400">Cetak Cetakan Fisik</h4>
+                  <div className="flex justify-between items-center bg-slate-50 dark:bg-zinc-800 p-1.5 rounded-xl">
+                    <button 
+                      onClick={() => setPrinterCopies(prev => Math.max(1, prev - 1))}
+                      className="w-8 h-8 font-bold"
+                    >
+                      -
+                    </button>
+                    <span className="text-xs font-mono font-bold">{printerCopies} Copy</span>
+                    <button 
+                      onClick={() => setPrinterCopies(prev => prev + 1)}
+                      className="w-8 h-8 font-bold"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <button 
+                    onClick={handlePrint}
+                    disabled={isPrinting}
+                    className="w-full bg-zinc-950 text-white dark:bg-white dark:text-zinc-950 font-bold py-3 rounded-xl text-xs"
+                  >
+                    {isPrinting ? 'Sedang Memproses Cetak...' : 'Cetak Foto Sekarang 🖨️'}
+                  </button>
+                </div>
+
+                <div className="flex gap-2">
+                  <button 
+                    onClick={() => setCurrentScreen('homepage')}
+                    className="flex-1 bg-slate-100 dark:bg-zinc-800 text-xs py-2 rounded-xl font-bold text-center"
+                  >
+                    Kembali
+                  </button>
+                  <button 
+                    onClick={handleStartSession}
+                    className="flex-1 bg-pink-100 text-pink-600 text-xs py-2 rounded-xl font-bold text-center"
+                  >
+                    Mulai Sesi Baru
+                  </button>
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+        )}
+
+      </main>
+
+      {/* ADMIN CONTROL PANEL */}
+      {isAdminOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-zinc-900 rounded-3xl p-6 max-w-md w-full space-y-4">
+            <h3 className="text-lg font-bold">Admin Sandbox Gate</h3>
+            
+            {!isAdminAuthenticated ? (
+              <form 
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (adminPassword === 'bloom2026') {
+                    setIsAdminAuthenticated(true);
+                  } else {
+                    setAdminError('Passcode Salah!');
+                  }
+                }}
+                className="space-y-3"
+              >
+                <input 
+                  type="password" 
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  placeholder="Password (bloom2026)"
+                  className="w-full bg-slate-50 dark:bg-zinc-800 p-3 rounded-xl border-none text-xs"
+                />
+                {adminError && <p className="text-xs text-red-500">{adminError}</p>}
+                <button type="submit" className="w-full bg-pink-500 text-white py-2.5 rounded-xl text-xs font-bold">Verify</button>
+              </form>
+            ) : (
+              <div className="space-y-4">
+                <h4 className="font-bold text-xs text-slate-400">PILIH PRESET EVENT AKTIF:</h4>
+                <div className="space-y-2">
+                  {EVENT_PRESETS.map((ev) => (
+                    <button
+                      key={ev.id}
+                      onClick={() => {
+                        setSelectedEvent(ev);
+                        setIsAdminOpen(false);
+                        setIsAdminAuthenticated(false);
+                      }}
+                      className="w-full p-2.5 rounded-xl border text-left text-xs hover:border-pink-500 block"
+                    >
+                      {ev.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <button 
+              onClick={() => {
+                setIsAdminOpen(false);
+                setIsAdminAuthenticated(false);
+              }}
+              className="text-xs text-slate-400 block w-full text-center"
+            >
+              Tutup Pengaturan
+            </button>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
